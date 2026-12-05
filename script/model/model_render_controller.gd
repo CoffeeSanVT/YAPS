@@ -9,8 +9,11 @@ var _machine: ModelStateMachine
 var _view: ModelView
 var _active_effects: Array[BaseEffect] = []
 var _state_request_id := 0
+var _warmup_paths: Array[String] = []
+var _warmup_index := 0
 
 func _ready() -> void:
+	set_process(false)
 	if ModelLoader.model_loaded == null:
 		push_warning(TAG + "No model loaded; render controller setup skipped.")
 		return
@@ -42,6 +45,8 @@ func _bus_connections() -> Array:
 		[SignalBus, &"antialias_changed", _on_antialias_changed],
 		[SignalBus, &"spout_enabled_changed", _on_spout_enabled_changed],
 		[SignalBus, &"state_frames_changed", _on_state_frames_changed],
+		[SignalBus, &"state_frames_changed", _queue_expression_warmup],
+		[SignalBus, &"states_changed", _queue_expression_warmup],
 		[SignalBus, &"model_images_reloaded", _on_state_frames_changed],
 		[SignalBus, &"model_images_reloaded", _prewarm_textures],
 		[SignalBus, &"model_effects_changed", _on_effects_changed],
@@ -76,6 +81,41 @@ func _prewarm_textures() -> void:
 		seen[path] = true
 		ModelLoader.textures.pin_path(path)
 		ModelLoader.textures.request_texture(path, Callable())
+	_queue_expression_warmup()
+
+func _queue_expression_warmup() -> void:
+	_warmup_paths.clear()
+	_warmup_index = 0
+	var profile := ModelLoader.model_loaded
+	if profile == null:
+		set_process(false)
+		return
+	var windows: Array[Array] = []
+	for entry in profile.all_entries():
+		windows.append(ModelLoader.textures.state_frame_paths(entry))
+	var seen: Dictionary[String, bool] = {}
+	# Prepare each expression's first frame before spending the budget on later frames.
+	for index in ModelView.HOT_WINDOW:
+		for paths in windows:
+			if index >= paths.size():
+				continue
+			var path: String = paths[index]
+			if path.is_empty() or seen.has(path):
+				continue
+			seen[path] = true
+			_warmup_paths.append(path)
+	ModelLoader.textures.retain_warmed_paths(seen)
+	set_process(not _warmup_paths.is_empty())
+
+func _process(_delta: float) -> void:
+	var textures := ModelLoader.textures
+	if textures.pending_count() > 0:
+		return
+	var path := _warmup_paths[_warmup_index]
+	_warmup_index += 1
+	if _warmup_index == _warmup_paths.size():
+		set_process(false)
+	textures.request_warm_texture(path)
 
 func _on_state_changed(_previous: ModelStateEntry, current: ModelStateEntry) -> void:
 	if current == null:

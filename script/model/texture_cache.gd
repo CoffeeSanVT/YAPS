@@ -2,6 +2,7 @@ class_name TextureCache
 extends RefCounted
 
 const CACHE_BUDGET_BYTES := 512 * 1024 * 1024
+const WARM_CACHE_BUDGET_BYTES := 128 * 1024 * 1024
 const SNAP_SAMPLE_SIZE := 32
 const FULL_BOUNDS := Rect2(0.0, 0.0, 1.0, 1.0)
 const AtlasStoreScript := preload("res://script/utils/atlas_store.gd")
@@ -13,6 +14,9 @@ const PAGE_IDLE_UNLOAD_SECONDS := 10.0
 var _cache: Dictionary[String, ImageTexture] = {}
 var _order: Array[String] = []
 var _pinned: Dictionary[String, bool] = {}
+var _warm_candidates: Dictionary[String, bool] = {}
+var _warmed: Dictionary[String, int] = {}
+var _warm_bytes := 0
 var _leases: Dictionary[String, int] = {}
 var _evict_when_ready: Dictionary[String, bool] = {}
 var _pending_requests: Dictionary = {}
@@ -311,7 +315,7 @@ func release_thumbs(paths: Array[String]) -> void:
 
 func snap_start_index(state: ModelStateEntry, reference_tex: Texture2D) -> int:
 	var paths := _state_frame_paths(state)
-	var reference_thumb := _texture_to_thumb(reference_tex)
+	var reference_thumb: Image
 	var best := 0
 	var best_diff := -1.0
 	for i in paths.size():
@@ -321,6 +325,8 @@ func snap_start_index(state: ModelStateEntry, reference_tex: Texture2D) -> int:
 		var thumb: Image = _thumbs.get(path)
 		if thumb == null:
 			continue
+		if best_diff < 0.0:
+			reference_thumb = _texture_to_thumb(reference_tex)
 		var diff := _thumb_diff(reference_thumb, thumb)
 		if diff > best_diff:
 			best_diff = diff
@@ -374,7 +380,7 @@ func release_texture(path: String, evict_immediately: bool = true) -> void:
 		if _cache.has(path):
 			_touch(path)
 		return
-	if _pinned.has(path):
+	if _pinned.has(path) or _warmed.has(path):
 		return
 	if _cache.has(path):
 		_evict_texture(path)
@@ -395,6 +401,7 @@ func evict_unleased(path: String) -> void:
 
 func _evict_texture(path: String) -> void:
 	_last_use.erase(path)
+	_forget_warmed_path(path)
 	var texture: ImageTexture = _cache.get(path)
 	if texture == null:
 		return
@@ -408,6 +415,31 @@ func pin_path(path: String) -> void:
 	if path.is_empty():
 		return
 	_pinned[path] = true
+	_forget_warmed_path(path)
+
+func retain_warmed_paths(paths: Dictionary[String, bool]) -> void:
+	_warm_candidates = paths
+	for path: String in _warmed.keys():
+		if not paths.has(path):
+			_forget_warmed_path(path)
+
+func request_warm_texture(path: String) -> void:
+	if _pinned.has(path) or _warmed.has(path) or _warm_bytes >= WARM_CACHE_BUDGET_BYTES:
+		return
+	request_texture(path, func(texture: ImageTexture) -> void:
+		if not _warm_candidates.has(path) or _pinned.has(path) or _warmed.has(path):
+			return
+		if texture == null or _cache.get(path) != texture:
+			return
+		var size := _path_bytes[path]
+		if _warm_bytes + size <= WARM_CACHE_BUDGET_BYTES:
+			_warmed[path] = size
+			_warm_bytes += size
+	)
+
+func _forget_warmed_path(path: String) -> void:
+	_warm_bytes -= _warmed.get(path, 0)
+	_warmed.erase(path)
 
 func clear() -> void:
 	_generation += 1
@@ -415,6 +447,9 @@ func clear() -> void:
 	_cache.clear()
 	_order.clear()
 	_pinned.clear()
+	_warm_candidates.clear()
+	_warmed.clear()
+	_warm_bytes = 0
 	_leases.clear()
 	_evict_when_ready.clear()
 	_bounds.clear()
@@ -546,7 +581,7 @@ func unload_idle(idle_seconds: float = IDLE_UNLOAD_SECONDS) -> int:
 	var idle_ms := int(idle_seconds * 1000.0)
 	var removed := 0
 	for path: String in _order.duplicate():
-		if _pinned.has(path) or _leases.has(path):
+		if _pinned.has(path) or _leases.has(path) or _warmed.has(path):
 			continue
 		if not _cache.has(path):
 			continue
@@ -577,13 +612,7 @@ func _store(path: String, texture: ImageTexture, used_rect: Rect2i, vram_bytes :
 		var oldest: String = _find_evictable()
 		if oldest.is_empty():
 			return
-		_order.erase(oldest)
-		var oldest_tex: ImageTexture = _cache[oldest]
-		_bytes -= _path_bytes.get(oldest, _texture_bytes(oldest_tex))
-		_bounds.erase(oldest_tex)
-		_cache.erase(oldest)
-		_path_bytes.erase(oldest)
-		_last_use.erase(oldest)
+		_evict_texture(oldest)
 
 func _find_evictable() -> String:
 	for path in _order:
