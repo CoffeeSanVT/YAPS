@@ -84,11 +84,13 @@ jobs:
           unzip -q godot.zip && chmod +x "$BIN"
           sudo ln -sf "$PWD/$BIN" /usr/local/bin/godot
 
+          FFMPEG_RELEASE_URL="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest"
+          FFMPEG_VERSION="9.1"
           mkdir -p addons/ffmpeg/bin
-          curl -sL -o ffmpeg-win.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-gpl-9.0.zip"
+          curl -fsSL --retry 3 -o ffmpeg-win.zip "$FFMPEG_RELEASE_URL/ffmpeg-n${FFMPEG_VERSION}-latest-win64-gpl-${FFMPEG_VERSION}.zip"
           unzip -qj ffmpeg-win.zip "*ffmpeg.exe" -d addons/ffmpeg/bin
-          curl -sL -o ffmpeg-linux.tar.xz "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz"
-          tar -xJf ffmpeg-linux.tar.xz -C addons/ffmpeg/bin --strip-components=2 "ffmpeg-n9.0-latest-linux64-gpl-9.0/bin/ffmpeg"
+          curl -fsSL --retry 3 -o ffmpeg-linux.tar.xz "$FFMPEG_RELEASE_URL/ffmpeg-n${FFMPEG_VERSION}-latest-linux64-gpl-${FFMPEG_VERSION}.tar.xz"
+          tar -xJf ffmpeg-linux.tar.xz -C addons/ffmpeg/bin --strip-components=2 --wildcards --no-wildcards-match-slash '*/bin/ffmpeg'
           chmod +x addons/ffmpeg/bin/ffmpeg
 
       - name: Build and export
