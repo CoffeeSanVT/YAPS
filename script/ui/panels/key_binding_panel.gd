@@ -41,6 +41,8 @@ func set_shortcut(event: InputEvent, keys: Array[int] = [], notify_conflict := f
 		for key: int in keys.slice(1):
 			parts.append(OS.get_keycode_string(key))
 		shortcut_text.text = " + ".join(parts)
+	elif event is InputEventKey and event.keycode == KEY_NONE and event.physical_keycode != KEY_NONE:
+		shortcut_text.text = OS.get_keycode_string(event.get_physical_keycode_with_modifiers())
 	else:
 		shortcut_text.text = event.as_text() if event != null else ""
 	_check_conflict(event, keys, notify_conflict)
