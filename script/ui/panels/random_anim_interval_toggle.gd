@@ -10,12 +10,12 @@ func _ready() -> void:
 	set_pressed_no_signal(ModelLoader.model_loaded.random_anim_interval_enabled)
 	_apply_state(button_pressed)
 
-func _on_toggled(pressed: bool) -> void:
+func _on_toggled(enabled: bool) -> void:
 	if ModelLoader.model_loaded == null:
 		return
-	ModelLoader.model_loaded.random_anim_interval_enabled = pressed
+	ModelLoader.model_loaded.random_anim_interval_enabled = enabled
 	ModelLoader.save_model()
-	_apply_state(pressed)
+	_apply_state(enabled)
 
 func _apply_state(enabled: bool) -> void:
 	if interval_spin != null:

@@ -46,21 +46,21 @@ func _input(event: InputEvent) -> void:
 		and not focused is LineEdit and not focused is TextEdit
 	key_changed.emit(key_event, allow_press)
 
-func physical_key(event: InputEventKey) -> int:
+func physical_key(event: InputEventKey) -> Key:
 	return event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 
 func is_key_down(key: int) -> bool:
 	return _down_keys.has(key)
 
-func start_remapping(owner: int, callback: Callable) -> void:
-	_remap_owner = owner
+func start_remapping(owner_id: int, callback: Callable) -> void:
+	_remap_owner = owner_id
 	_remap_callback = callback
 	_clear_remap_capture()
 	keys_reset.emit()
 	ApplicationState.set_state(ApplicationState.AppState.RE_MAPPING_INPUT)
 
-func cancel_remapping(owner: int) -> void:
-	if _remap_owner != owner:
+func cancel_remapping(owner_id: int) -> void:
+	if _remap_owner != owner_id:
 		return
 	_remap_owner = 0
 	_remap_callback = Callable()
@@ -90,7 +90,7 @@ func _handle_remap_input(event: InputEventKey, key: int) -> void:
 		if _remap_keys.size() > _captured_keys.size():
 			_captured_keys.assign(_remap_keys)
 			_pending_event = event.duplicate() as InputEventKey
-			_pending_event.physical_keycode = _captured_keys[0]
+			_pending_event.physical_keycode = _captured_keys[0] as Key
 			_pending_event.keycode = KEY_NONE
 			_pending_event.key_label = KEY_NONE
 		return

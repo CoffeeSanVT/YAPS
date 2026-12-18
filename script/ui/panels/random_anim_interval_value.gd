@@ -13,20 +13,20 @@ func _ready() -> void:
 	set_value_no_signal(profile.random_anim_interval_max if is_max else profile.random_anim_interval_min)
 	_constrain()
 
-func _on_value_changed(value: float) -> void:
+func _on_value_changed(interval: float) -> void:
 	if ModelLoader.model_loaded == null:
 		return
 	var profile := ModelLoader.model_loaded
 	if is_max:
-		profile.random_anim_interval_max = value
-		if profile.random_anim_interval_min > value:
-			_set_opposite_value(value)
-			profile.random_anim_interval_min = value
+		profile.random_anim_interval_max = interval
+		if profile.random_anim_interval_min > interval:
+			_set_opposite_value(interval)
+			profile.random_anim_interval_min = interval
 	else:
-		profile.random_anim_interval_min = value
-		if profile.random_anim_interval_max < value:
-			_set_opposite_value(value)
-			profile.random_anim_interval_max = value
+		profile.random_anim_interval_min = interval
+		if profile.random_anim_interval_max < interval:
+			_set_opposite_value(interval)
+			profile.random_anim_interval_max = interval
 	ModelLoader.save_model()
 	_constrain()
 
@@ -39,6 +39,6 @@ func _constrain() -> void:
 	else:
 		max_value = minf(LIMIT_MAX, profile.random_anim_interval_max)
 
-func _set_opposite_value(value: float) -> void:
+func _set_opposite_value(interval: float) -> void:
 	if opposite_spin != null:
-		opposite_spin.set_value_no_signal(value)
+		opposite_spin.set_value_no_signal(interval)
