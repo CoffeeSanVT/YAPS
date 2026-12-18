@@ -76,20 +76,24 @@ jobs:
           dotnet/embed_build_outputs=false
           EOF
 
-      - name: Setup Godot and ffmpeg
+      - name: Setup Godot
         run: |
           DIR="Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64"
           BIN="$DIR/Godot_v${GODOT_VERSION}-stable_mono_linux.x86_64"
-          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip"
+          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$DIR.zip"
           unzip -q godot.zip && chmod +x "$BIN"
           sudo ln -sf "$PWD/$BIN" /usr/local/bin/godot
 
+      - name: Setup FFmpeg
+        run: |
           FFMPEG_RELEASE_URL="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest"
           FFMPEG_VERSION="9.1"
           mkdir -p addons/ffmpeg/bin
-          curl -fsSL --retry 3 -o ffmpeg-win.zip "$FFMPEG_RELEASE_URL/ffmpeg-n${FFMPEG_VERSION}-latest-win64-gpl-${FFMPEG_VERSION}.zip"
+          curl -fsSL --retry 6 --retry-all-errors --write-out '%{url} HTTP %{http_code}\n' \
+            -o ffmpeg-win.zip "$FFMPEG_RELEASE_URL/ffmpeg-n${FFMPEG_VERSION}-latest-win64-gpl-${FFMPEG_VERSION}.zip"
           unzip -qj ffmpeg-win.zip "*ffmpeg.exe" -d addons/ffmpeg/bin
-          curl -fsSL --retry 3 -o ffmpeg-linux.tar.xz "$FFMPEG_RELEASE_URL/ffmpeg-n${FFMPEG_VERSION}-latest-linux64-gpl-${FFMPEG_VERSION}.tar.xz"
+          curl -fsSL --retry 6 --retry-all-errors --write-out '%{url} HTTP %{http_code}\n' \
+            -o ffmpeg-linux.tar.xz "$FFMPEG_RELEASE_URL/ffmpeg-n${FFMPEG_VERSION}-latest-linux64-gpl-${FFMPEG_VERSION}.tar.xz"
           tar -xJf ffmpeg-linux.tar.xz -C addons/ffmpeg/bin --strip-components=2 --wildcards --no-wildcards-match-slash '*/bin/ffmpeg'
           chmod +x addons/ffmpeg/bin/ffmpeg
 
