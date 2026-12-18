@@ -434,6 +434,10 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="FontVariation" id="FontVariation_tooltip"]
+base_font = ExtResource("1_h7bay")
+spacing_space = 2
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tooltip_panel"]
 content_margin_left = 10.0
 content_margin_top = 6.0
@@ -614,7 +618,8 @@ TextEdit/colors/font_color = Color(0.968627, 0.87451, 0.819608, 1)
 TextEdit/styles/focus = SubResource("StyleBoxFlat_lineedit_focus")
 TextEdit/styles/normal = SubResource("StyleBoxFlat_lineedit")
 TooltipLabel/colors/font_color = Color(0.968627, 0.87451, 0.819608, 1)
-TooltipLabel/font_sizes/font_size = 12
+TooltipLabel/font_sizes/font_size = 14
+TooltipLabel/fonts/font = SubResource("FontVariation_tooltip")
 TooltipPanel/styles/panel = SubResource("StyleBoxFlat_tooltip_panel")
 VScrollBar/styles/grabber = SubResource("StyleBoxFlat_scroll_grabber")
 VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_scroll_grabber_hover")
